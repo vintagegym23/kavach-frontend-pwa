@@ -8,7 +8,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
-        sw: 'src/sw.ts'
+        sw: 'sw.ts'
       },
       output: {
         entryFileNames: asset =>
