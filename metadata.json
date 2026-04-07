@@ -1,0 +1,8 @@
+
+{
+  "name": "KAVACH V1 – Checkpost PWA",
+  "description": "Secure Official Use Only Checkpost Management System for Police Operations.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
