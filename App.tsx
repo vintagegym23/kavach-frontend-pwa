@@ -12,6 +12,12 @@ import TrafficViolationPage from './pwa/pages/TrafficViolationPage';
 import CaptchaPage from './pwa/pages/CaptchaPage';
 import TicketsPage from './pwa/pages/TicketsPage';
 
+// Redirects to /vehicle-entry if logged in, otherwise /login
+const AuthRedirect: React.FC = () => {
+  const token = sessionStorage.getItem('authToken');
+  return <Navigate to={token ? '/vehicle-entry' : '/login'} replace />;
+};
+
 const App: React.FC = () => {
   return (
     <BrowserRouter>
@@ -20,7 +26,16 @@ const App: React.FC = () => {
       <Routes>
         {/* Public */}
         <Route path="/login" element={<Login />} />
-        <Route path="/vehicle-entry" element={<VehicleEntry />} />
+
+        {/* Vehicle Entry — requires auth */}
+        <Route
+          path="/vehicle-entry"
+          element={
+            <ProtectedRoute requireAuth>
+              <VehicleEntry />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Captcha Step */}
         <Route
@@ -78,7 +93,7 @@ const App: React.FC = () => {
           }
         />
 
-        <Route path="*" element={<Navigate to="/vehicle-entry" replace />} />
+        <Route path="*" element={<AuthRedirect />} />
       </Routes>
     </BrowserRouter>
   );

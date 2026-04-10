@@ -59,12 +59,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   if (isValid === null) return null;
 
   if (!isValid) {
-    return (
-      <Navigate
-        to={requireAuth ? '/login' : '/vehicle-entry'}
-        replace
-      />
-    );
+    // No auth token → always go to login
+    // Has auth but no vehicle session → go back to vehicle entry
+    const token = sessionStorage.getItem('authToken');
+    return <Navigate to={!token ? '/login' : '/vehicle-entry'} replace />;
   }
 
   return <>{children}</>;
