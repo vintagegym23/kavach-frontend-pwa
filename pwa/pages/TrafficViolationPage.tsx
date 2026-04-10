@@ -36,6 +36,11 @@ const TrafficViolationPage: React.FC<TrafficViolationPageProps> = ({ embedded = 
   const [detained, setDetained] = useState(false);
   const [propertySeized, setPropertySeized] = useState('');
 
+  // Payment status flow
+  type PaymentStatus = 'not_selected' | 'not_paid' | 'paid_full' | 'paid_custom';
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('not_selected');
+  const [customAmount, setCustomAmount] = useState('');
+
   const logId = sessionStorage.getItem('currentLogId');
 
   /**
@@ -117,6 +122,24 @@ const TrafficViolationPage: React.FC<TrafficViolationPageProps> = ({ embedded = 
       return;
     }
 
+    // Payment status required only when there are challans
+    if (data.challanCount > 0 && paymentStatus === 'not_selected') {
+      showToast('Please select payment status for the challan', 'error');
+      return;
+    }
+
+    if (paymentStatus === 'paid_custom') {
+      const amt = parseFloat(customAmount);
+      if (!customAmount || isNaN(amt) || amt <= 0) {
+        showToast('Please enter a valid custom amount', 'error');
+        return;
+      }
+      if (amt > data.totalPendingAmount) {
+        showToast('Custom amount cannot exceed total pending amount', 'error');
+        return;
+      }
+    }
+
     setSaving(true);
 
     try {
@@ -147,6 +170,12 @@ const TrafficViolationPage: React.FC<TrafficViolationPageProps> = ({ embedded = 
       if (propertySeized) {
         formData.append('property_seized', propertySeized);
       }
+
+      // Collected fine amount based on payment status
+      let collectedFine = 0;
+      if (paymentStatus === 'paid_full') collectedFine = data.totalPendingAmount || 0;
+      else if (paymentStatus === 'paid_custom') collectedFine = parseFloat(customAmount) || 0;
+      formData.append('collected_fine_amount', String(collectedFine));
 
       await api.saveOwnerAndClose(formData);
 
@@ -201,6 +230,93 @@ const TrafficViolationPage: React.FC<TrafficViolationPageProps> = ({ embedded = 
           ₹{data.totalPendingAmount}
         </p>
       </div>
+
+      {/* Payment Status — only shown when there are challans */}
+      {data.challanCount > 0 && (
+        <div className="mb-6">
+          <p className="text-xs text-gray-400 uppercase mb-2 font-semibold">Challan Payment Status</p>
+
+          {/* Step 1: Paid / Not Paid */}
+          <div className="flex gap-3 mb-3">
+            <button
+              type="button"
+              onClick={() => { setPaymentStatus('not_paid'); setCustomAmount(''); }}
+              className={`flex-1 py-2.5 rounded-lg font-bold text-sm border transition-colors ${
+                paymentStatus === 'not_paid'
+                  ? 'bg-gray-700 border-gray-500 text-white'
+                  : 'bg-surface-dark border-border-dark text-gray-400'
+              }`}
+            >
+              Not Paid
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentStatus(p => p === 'not_paid' || p === 'not_selected' ? 'paid_full' : p)}
+              className={`flex-1 py-2.5 rounded-lg font-bold text-sm border transition-colors ${
+                paymentStatus === 'paid_full' || paymentStatus === 'paid_custom'
+                  ? 'bg-green-700 border-green-500 text-white'
+                  : 'bg-surface-dark border-border-dark text-gray-400'
+              }`}
+            >
+              Paid
+            </button>
+          </div>
+
+          {/* Step 2: If Paid → Full / Custom */}
+          {(paymentStatus === 'paid_full' || paymentStatus === 'paid_custom') && (
+            <div className="flex gap-3 mb-3">
+              <button
+                type="button"
+                onClick={() => { setPaymentStatus('paid_full'); setCustomAmount(''); }}
+                className={`flex-1 py-2 rounded-lg font-semibold text-sm border transition-colors ${
+                  paymentStatus === 'paid_full'
+                    ? 'bg-green-800 border-green-400 text-white'
+                    : 'bg-surface-dark border-border-dark text-gray-400'
+                }`}
+              >
+                Full Amount (₹{data.totalPendingAmount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentStatus('paid_custom')}
+                className={`flex-1 py-2 rounded-lg font-semibold text-sm border transition-colors ${
+                  paymentStatus === 'paid_custom'
+                    ? 'bg-yellow-700 border-yellow-400 text-white'
+                    : 'bg-surface-dark border-border-dark text-gray-400'
+                }`}
+              >
+                Custom Amount
+              </button>
+            </div>
+          )}
+
+          {/* Step 3: Custom amount input */}
+          {paymentStatus === 'paid_custom' && (
+            <input
+              type="number"
+              min="1"
+              max={data.totalPendingAmount}
+              value={customAmount}
+              onChange={e => setCustomAmount(e.target.value)}
+              placeholder={`Enter amount (max ₹${data.totalPendingAmount})`}
+              className="w-full p-3 rounded-lg bg-surface-dark text-white border border-yellow-600 focus:outline-none focus:ring-2 focus:ring-yellow-500"
+            />
+          )}
+
+          {/* Summary */}
+          {paymentStatus !== 'not_selected' && (
+            <div className={`mt-2 px-3 py-2 rounded-lg text-xs font-semibold ${
+              paymentStatus === 'not_paid'
+                ? 'bg-gray-800 text-gray-400'
+                : 'bg-green-900/40 text-green-400'
+            }`}>
+              {paymentStatus === 'not_paid' && '✗ No collection — issued fine will be recorded only'}
+              {paymentStatus === 'paid_full' && `✓ Collected: ₹${data.totalPendingAmount} (full amount)`}
+              {paymentStatus === 'paid_custom' && customAmount && `✓ Collected: ₹${customAmount} of ₹${data.totalPendingAmount}`}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Flag Vehicle */}
       <div className={`mb-4 flex items-center gap-3 p-3 rounded-lg border ${
